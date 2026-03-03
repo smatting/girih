@@ -5,14 +5,14 @@
 import Konva from 'konva';
 import {
   TILE_DEFS, TILE_COLORS, EDGE_LENGTH, COLOR_INTENSITY,
-  worldVerts, worldEdges, blendColor,
+  worldVerts, worldEdges, blendColor, localGirihLines,
 } from './tiles.js';
 import {
   getScene, getTile, getTilesByGroup, makeTile,
   addTile, removeTile, translateTiles, rotateTilesAround,
   bringGroupToTop, pushHistoryAndBring,
   snapGroupToEdge, groupBBoxCenter,
-  undo, redo, canUndo, canRedo, assignNewGroup, separateTiles, cloneTiles,
+  undo, redo, canUndo, canRedo, assignNewGroup, removeTiles, cloneTiles,
 } from './state.js';
 import { KDTree } from './kdtree.js';
 
@@ -25,7 +25,7 @@ const ANIM_DURATION = 0.3;     // seconds for snap animation
 let _stage = null;
 let _bgLayer = null;
 let _tileLayer = null;
-let _uiLayer = null;   // snap guides, selection highlights
+let _uiGroup = null;   // snap guides drawn directly on _tileLayer
 
 let _selectedGroupId = null;
 let _activeEdge = null;       // { tileId, edgeIndex, worldEdge: {a,b} }
@@ -58,11 +58,13 @@ export function initCanvas(containerId, onStateChange) {
 
   _bgLayer = new Konva.Layer({ listening: false });
   _tileLayer = new Konva.Layer();
-  _uiLayer = new Konva.Layer({ listening: false });
 
   _stage.add(_bgLayer);
   _stage.add(_tileLayer);
-  _stage.add(_uiLayer);
+
+  // UI group lives at the top of tileLayer — same coordinate space as tiles
+  _uiGroup = new Konva.Group({ listening: false, name: 'ui' });
+  _tileLayer.add(_uiGroup);
 
   // Center viewport
   _stage.x(w / 2);
@@ -181,6 +183,19 @@ function _createTileNode(tile) {
   });
   group.add(shape);
 
+  // Girih lines (local space, transform with group)
+  for (const [a, p, b] of localGirihLines(tile.type)) {
+    group.add(new Konva.Line({
+      points: [a.x, a.y, p.x, p.y, b.x, b.y],
+      stroke: 'rgba(15,15,30,0.55)',
+      strokeWidth: EDGE_LENGTH * 0.06,
+      lineCap: 'round',
+      lineJoin: 'round',
+      listening: false,
+      name: 'girih-line',
+    }));
+  }
+
   // Edge hit areas (invisible)
   const edges = def.verts.map((v, i) => {
     const next = def.verts[(i + 1) % def.verts.length];
@@ -222,7 +237,8 @@ function _updateTileNode(tile) {
 }
 
 function _renderUI() {
-  _uiLayer.destroyChildren();
+  // Clear and redraw snap indicators directly in the tile layer's coordinate space
+  _uiGroup.destroyChildren();
 
   if (_activeEdge) {
     _drawActiveEdge();
@@ -233,42 +249,36 @@ function _renderUI() {
     }
   }
 
-  _uiLayer.batchDraw();
+  // Keep ui group on top of all tiles
+  _uiGroup.moveToTop();
 }
 
 function _drawActiveEdge() {
   const tile = getTile(_activeEdge.tileId);
   if (!tile) return;
   const we = worldEdges(tile)[_activeEdge.edgeIndex];
+  const sw = 4 / _stage.scaleX();
 
-  // Convert world -> stage coords
-  const a = _worldToStage(we.a);
-  const b = _worldToStage(we.b);
-
-  const line = new Konva.Line({
-    points: [a.x, a.y, b.x, b.y],
+  _uiGroup.add(new Konva.Line({
+    points: [we.a.x, we.a.y, we.b.x, we.b.y],
     stroke: '#fdf6e3',
-    strokeWidth: 4,
+    strokeWidth: sw,
     lineCap: 'round',
-  });
-  _uiLayer.add(line);
+  }));
 }
 
 function _drawCandidateEdge() {
   const tile = getTile(_candidateEdge.tileId);
   if (!tile) return;
   const we = worldEdges(tile)[_candidateEdge.edgeIndex];
+  const sw = 4 / _stage.scaleX();
 
-  const a = _worldToStage(we.a);
-  const b = _worldToStage(we.b);
-
-  const line = new Konva.Line({
-    points: [a.x, a.y, b.x, b.y],
+  _uiGroup.add(new Konva.Line({
+    points: [we.a.x, we.a.y, we.b.x, we.b.y],
     stroke: '#cb4b16',
-    strokeWidth: 4,
+    strokeWidth: sw,
     lineCap: 'round',
-  });
-  _uiLayer.add(line);
+  }));
 }
 
 function _drawSnapGuides() {
@@ -279,42 +289,40 @@ function _drawSnapGuides() {
   const aeWE = worldEdges(activeTile)[_activeEdge.edgeIndex];
   const ceWE = worldEdges(candTile)[_candidateEdge.edgeIndex];
 
-  // Optimal pairing: check both orderings
   const d1 = _dist2(aeWE.a, ceWE.a) + _dist2(aeWE.b, ceWE.b);
   const d2 = _dist2(aeWE.a, ceWE.b) + _dist2(aeWE.b, ceWE.a);
   const [p1a, p1b, p2a, p2b] = d1 <= d2
     ? [aeWE.a, ceWE.a, aeWE.b, ceWE.b]
     : [aeWE.a, ceWE.b, aeWE.b, ceWE.a];
 
-  const pts = [[p1a, p1b], [p2a, p2b]];
-  for (const [from, to] of pts) {
-    const a = _worldToStage(from);
-    const b = _worldToStage(to);
-    _uiLayer.add(new Konva.Line({
-      points: [a.x, a.y, b.x, b.y],
+  const sw = 1.5 / _stage.scaleX();
+  const dash = 4 / _stage.scaleX();
+  for (const [from, to] of [[p1a, p1b], [p2a, p2b]]) {
+    _uiGroup.add(new Konva.Line({
+      points: [from.x, from.y, to.x, to.y],
       stroke: 'rgba(255,200,100,0.7)',
-      strokeWidth: 1.5,
-      dash: [4, 4],
+      strokeWidth: sw,
+      dash: [dash, dash],
     }));
   }
 }
 
 function _drawSnapDiscs() {
-  const candTile = getTile(_candidateEdge.tileId);
-  if (!candTile) return;
-  const ceWE = worldEdges(candTile)[_candidateEdge.edgeIndex];
+  const activeTile = getTile(_activeEdge.tileId);
+  if (!activeTile) return;
+  const aeWE = worldEdges(activeTile)[_activeEdge.edgeIndex];
+  const r = SNAP_DISC_RADIUS / _stage.scaleX();
+  const sw = 2 / _stage.scaleX();
 
-  for (const pt of [ceWE.a, ceWE.b]) {
-    const sp = _worldToStage(pt);
-    const disc = new Konva.Circle({
-      x: sp.x, y: sp.y,
-      radius: SNAP_DISC_RADIUS,
+  for (const pt of [aeWE.a, aeWE.b]) {
+    _uiGroup.add(new Konva.Circle({
+      x: pt.x, y: pt.y,
+      radius: r,
       fill: 'rgba(203,75,22,0.3)',
       stroke: '#cb4b16',
-      strokeWidth: 2,
+      strokeWidth: sw,
       name: 'snap-disc',
-    });
-    _uiLayer.add(disc);
+    }));
   }
 }
 
@@ -586,11 +594,10 @@ function _onPointerDown(e) {
 
   // Check snap disc hit first
   if (_activeEdge && _candidateEdge) {
-    const candTile = getTile(_candidateEdge.tileId);
-    if (candTile) {
-      const ceWE = worldEdges(candTile)[_candidateEdge.edgeIndex];
-      const scale = _stage.scaleX();
-      for (const pt of [ceWE.a, ceWE.b]) {
+    const activeTileHit = getTile(_activeEdge.tileId);
+    if (activeTileHit) {
+      const aeWE = worldEdges(activeTileHit)[_activeEdge.edgeIndex];
+      for (const pt of [aeWE.a, aeWE.b]) {
         const sp = _worldToStage(pt);
         const dx = stagePos.x - sp.x, dy = stagePos.y - sp.y;
         if (Math.sqrt(dx * dx + dy * dy) < SNAP_DISC_RADIUS + 10) {
@@ -896,9 +903,15 @@ export function groupSelected() {
   _notify();
 }
 
-export function separateSelected() {
+export function deleteMultiSelected() {
   if (_multiIds.size === 0) return;
-  separateTiles([..._multiIds]);
+  const ids = [..._multiIds];
+  removeTiles(ids);
+  for (const id of ids) {
+    _tileNodes.get(id)?.destroy();
+    _tileNodes.delete(id);
+  }
+  _multiIds.clear();
   _renderScene();
   _notify();
 }

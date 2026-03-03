@@ -4,7 +4,7 @@
 
 import {
   deselectAll, deleteSelected, toggleMultiselect,
-  groupSelected, separateSelected, cloneSelected,
+  groupSelected, deleteMultiSelected, cloneSelected,
   doUndo, doRedo,
 } from './canvas.js';
 import { canUndo, canRedo } from './state.js';
@@ -61,7 +61,7 @@ function renderTopbar(s) {
     if (s.multiIds.length > 0) {
       add('Group', '', () => { groupSelected(); });
       add('Clone', '', () => { cloneSelected(); });
-      add('Separate', '', () => { separateSelected(); });
+      add('Delete', 'danger', () => { deleteMultiSelected(); });
     }
     spacer();
     add('⟲', '', doUndo, !s.canUndo);

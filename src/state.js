@@ -80,6 +80,14 @@ export function removeTile(id) {
   _persist();
 }
 
+export function removeTiles(ids) {
+  _pushHistory();
+  const idSet = new Set(ids);
+  _scene.tiles = _scene.tiles.filter(t => !idSet.has(t.id));
+  _scene.zOrder = _scene.zOrder.filter(z => !idSet.has(z));
+  _persist();
+}
+
 /** Move tiles (no undo push — caller should push before a drag starts) */
 export function translateTiles(ids, dx, dy) {
   for (const id of ids) {
@@ -188,15 +196,6 @@ export function assignNewGroup(ids) {
   for (const id of ids) {
     const t = getTile(id);
     if (t) t.groupId = gid;
-  }
-  _persist();
-}
-
-export function separateTiles(ids) {
-  _pushHistory();
-  for (const id of ids) {
-    const t = getTile(id);
-    if (t) t.groupId = newId();
   }
   _persist();
 }
