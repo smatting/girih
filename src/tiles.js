@@ -99,7 +99,7 @@ export const TILE_DEFS = {
   'pentagon':          { verts: pentagonVerts,     label: 'Pentagon', sides: 5,  girihPairs: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]] },
   'elongated-hexagon': { verts: elongatedHexVerts, label: 'Hex',      sides: 6,  girihPairs: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]] },
   'rhombus':           { verts: rhombusVerts,      label: 'Rhombus',  sides: 4,  girihPairs: [[0, 1], [1, 2], [2, 3], [3, 0]] },
-  'bow-tie':           { verts: bowtieVerts,       label: 'Bow-tie',  sides: 6,  girihPairs: [[0, 1], [1, 2], [3, 4], [4, 5]] },
+  'bow-tie':           { verts: bowtieVerts,       label: 'Bow-tie',  sides: 6,  girihPairs: [[0, 1], [1, 2], [3, 4], [4, 5], [5, 3], [2, 0]] },
 };
 
 export const TILE_TYPES = Object.keys(TILE_DEFS);
