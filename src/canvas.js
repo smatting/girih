@@ -204,13 +204,16 @@ function _createTileNode(tile) {
   // Gap at the left/arriving (b) end creates the over-under weaving illusion:
   // right-start rays draw fully to the edge midpoint; left-arrive rays stop short,
   // so the right-ray strand appears to cross on top.
-  const GIRIH_GAP = EDGE_LENGTH * 0.1;
+  // Left-arrive rays (b end) stop short of the edge midpoint — the right-start rays
+  // draw all the way there and appear on top (over-under weaving illusion).
+  // lineCap 'butt' prevents overlapping round caps from creating a dot where two
+  // right-start rays from adjacent tiles share the same edge midpoint.
+  const GIRIH_GAP_B = EDGE_LENGTH * 0.12;
   for (const [a, p, b] of localGirihLines(tile.type)) {
-    // Shorten the b end along the incoming tangent direction (b - p)
     const tdx = b.x - p.x, tdy = b.y - p.y;
     const tlen = Math.sqrt(tdx * tdx + tdy * tdy);
-    const bx = tlen > GIRIH_GAP ? b.x - GIRIH_GAP * tdx / tlen : b.x;
-    const by = tlen > GIRIH_GAP ? b.y - GIRIH_GAP * tdy / tlen : b.y;
+    const bx = tlen > GIRIH_GAP_B ? b.x - GIRIH_GAP_B * tdx / tlen : b.x;
+    const by = tlen > GIRIH_GAP_B ? b.y - GIRIH_GAP_B * tdy / tlen : b.y;
     group.add(new Konva.Shape({
       sceneFunc(ctx, shape) {
         ctx.beginPath();
@@ -220,7 +223,7 @@ function _createTileNode(tile) {
       },
       stroke: girihStroke,
       strokeWidth: EDGE_LENGTH * 0.06,
-      lineCap: 'round',
+      lineCap: 'butt',
       listening: false,
       name: 'girih-line',
       visible: _showGirih,
