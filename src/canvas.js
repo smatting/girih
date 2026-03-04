@@ -201,12 +201,21 @@ function _createTileNode(tile) {
 
   // Girih lines (local space, transform with group)
   const girihStroke = _showTiles ? 'rgba(15,15,30,0.55)' : 'rgba(253,246,227,0.85)';
+  // Gap at the left/arriving (b) end creates the over-under weaving illusion:
+  // right-start rays draw fully to the edge midpoint; left-arrive rays stop short,
+  // so the right-ray strand appears to cross on top.
+  const GIRIH_GAP = EDGE_LENGTH * 0.1;
   for (const [a, p, b] of localGirihLines(tile.type)) {
+    // Shorten the b end along the incoming tangent direction (b - p)
+    const tdx = b.x - p.x, tdy = b.y - p.y;
+    const tlen = Math.sqrt(tdx * tdx + tdy * tdy);
+    const bx = tlen > GIRIH_GAP ? b.x - GIRIH_GAP * tdx / tlen : b.x;
+    const by = tlen > GIRIH_GAP ? b.y - GIRIH_GAP * tdy / tlen : b.y;
     group.add(new Konva.Shape({
       sceneFunc(ctx, shape) {
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
-        ctx.quadraticCurveTo(p.x, p.y, b.x, b.y);
+        ctx.quadraticCurveTo(p.x, p.y, bx, by);
         ctx.strokeShape(shape);
       },
       stroke: girihStroke,
