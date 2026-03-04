@@ -5,7 +5,7 @@
 import {
   deselectAll, deleteSelected, toggleMultiselect,
   groupSelected, deleteMultiSelected, cloneSelected,
-  doUndo, doRedo,
+  doUndo, doRedo, toggleGirih, toggleTiles,
 } from './canvas.js';
 import { canUndo, canRedo } from './state.js';
 
@@ -16,6 +16,8 @@ let _state = {
   multiIds: [],
   canUndo: false,
   canRedo: false,
+  showGirih: true,
+  showTiles: true,
 };
 
 export function initTopbar() {
@@ -87,4 +89,8 @@ function renderTopbar(s) {
     add('⟲', '', doUndo, !s.canUndo);
     add('⟳', '', doRedo, !s.canRedo);
   }
+
+  spacer();
+  add('Tiles', s.showTiles ? 'active' : 'inactive', () => { toggleTiles(); });
+  add('Girih', s.showGirih ? 'active' : 'inactive', () => { toggleGirih(); });
 }

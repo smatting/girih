@@ -37,6 +37,9 @@ let _snapVertexPool = null;   // all vertices from non-moving-group tiles
 let _multiselect = false;
 let _multiIds = new Set();
 
+let _showGirih = true;
+let _showTiles = true;
+
 // Interaction state
 let _interactMode = 'idle'; // idle | dragging-tile | rotating | dragging-canvas
 let _dragStart = null;
@@ -162,8 +165,20 @@ function _renderScene() {
     _tileNodes.get(id)?.moveToTop();
   }
 
+  _applyVisibility();
   _renderUI();
   _tileLayer.batchDraw();
+}
+
+function _applyVisibility() {
+  const girihStroke = _showTiles ? 'rgba(15,15,30,0.55)' : 'rgba(253,246,227,0.85)';
+  for (const node of _tileNodes.values()) {
+    node.findOne('.tile-shape')?.visible(_showTiles);
+    for (const g of node.find('.girih-line')) {
+      g.visible(_showGirih);
+      g.stroke(girihStroke);
+    }
+  }
 }
 
 function _createTileNode(tile) {
@@ -180,19 +195,26 @@ function _createTileNode(tile) {
     stroke: 'rgba(15,15,30,0.7)',
     strokeWidth: 1.5,
     name: 'tile-shape',
+    visible: _showTiles,
   });
   group.add(shape);
 
   // Girih lines (local space, transform with group)
+  const girihStroke = _showTiles ? 'rgba(15,15,30,0.55)' : 'rgba(253,246,227,0.85)';
   for (const [a, p, b] of localGirihLines(tile.type)) {
-    group.add(new Konva.Line({
-      points: [a.x, a.y, p.x, p.y, b.x, b.y],
-      stroke: 'rgba(15,15,30,0.55)',
+    group.add(new Konva.Shape({
+      sceneFunc(ctx, shape) {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.quadraticCurveTo(p.x, p.y, b.x, b.y);
+        ctx.strokeShape(shape);
+      },
+      stroke: girihStroke,
       strokeWidth: EDGE_LENGTH * 0.06,
       lineCap: 'round',
-      lineJoin: 'round',
       listening: false,
       name: 'girih-line',
+      visible: _showGirih,
     }));
   }
 
@@ -923,6 +945,20 @@ export function cloneSelected() {
   _notify();
 }
 
+export function toggleGirih() {
+  _showGirih = !_showGirih;
+  _applyVisibility();
+  _tileLayer.batchDraw();
+  _notify();
+}
+
+export function toggleTiles() {
+  _showTiles = !_showTiles;
+  _applyVisibility();
+  _tileLayer.batchDraw();
+  _notify();
+}
+
 export function doUndo() {
   undo();
   _selectedGroupId = null;
@@ -949,6 +985,8 @@ function _notify() {
     multiIds: [..._multiIds],
     canUndo: canUndo(),
     canRedo: canRedo(),
+    showGirih: _showGirih,
+    showTiles: _showTiles,
   });
 }
 
