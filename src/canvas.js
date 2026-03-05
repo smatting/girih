@@ -170,6 +170,51 @@ function _renderScene() {
   _tileLayer.batchDraw();
 }
 
+// ── Bézier helpers ────────────────────────────────────────────────────────────
+
+// De Casteljau subdivision of a quadratic Bézier (a, p, b) at parameter t.
+function _bezierSubdivide(a, p, b, t) {
+  const m1 = { x: a.x + t * (p.x - a.x), y: a.y + t * (p.y - a.y) };
+  const m2 = { x: p.x + t * (b.x - p.x), y: p.y + t * (b.y - p.y) };
+  const mid = { x: m1.x + t * (m2.x - m1.x), y: m1.y + t * (m2.y - m1.y) };
+  return {
+    left:  { a, p: m1, b: mid },
+    right: { a: mid, p: m2, b },
+  };
+}
+
+// Evaluate a quadratic Bézier at parameter t.
+function _bezierPoint(a, p, b, t) {
+  const s = 1 - t;
+  return { x: s*s*a.x + 2*s*t*p.x + t*t*b.x, y: s*s*a.y + 2*s*t*p.y + t*t*b.y };
+}
+
+// Ternary search for the t on Bézier (a,p,b) closest to 2D point pt.
+function _bezierClosestT(a, p, b, pt) {
+  let lo = 0, hi = 1;
+  for (let k = 0; k < 25; k++) {
+    const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+    const q1 = _bezierPoint(a, p, b, m1), q2 = _bezierPoint(a, p, b, m2);
+    const d1 = (q1.x - pt.x) ** 2 + (q1.y - pt.y) ** 2;
+    const d2 = (q2.x - pt.x) ** 2 + (q2.y - pt.y) ** 2;
+    if (d1 < d2) hi = m2; else lo = m1;
+  }
+  return (lo + hi) / 2;
+}
+
+// Extract the sub-curve of (a, p, b) for parameter range [tStart, tEnd].
+function _bezierSlice(a, p, b, tStart, tEnd) {
+  let seg = { a, p, b };
+  if (tStart > 1e-9) {
+    seg = _bezierSubdivide(seg.a, seg.p, seg.b, tStart).right;
+    tEnd = (tEnd - tStart) / (1 - tStart);
+  }
+  if (tEnd < 1 - 1e-9) {
+    seg = _bezierSubdivide(seg.a, seg.p, seg.b, tEnd).left;
+  }
+  return seg;
+}
+
 function _applyVisibility() {
   const girihStroke = _showTiles ? 'rgba(15,15,30,0.55)' : 'rgba(253,246,227,0.85)';
   for (const node of _tileNodes.values()) {
@@ -201,33 +246,86 @@ function _createTileNode(tile) {
 
   // Girih lines (local space, transform with group)
   const girihStroke = _showTiles ? 'rgba(15,15,30,0.55)' : 'rgba(253,246,227,0.85)';
-  // Gap at the left/arriving (b) end creates the over-under weaving illusion:
-  // right-start rays draw fully to the edge midpoint; left-arrive rays stop short,
-  // so the right-ray strand appears to cross on top.
-  // Left-arrive rays (b end) stop short of the edge midpoint — the right-start rays
-  // draw all the way there and appear on top (over-under weaving illusion).
-  // lineCap 'butt' prevents overlapping round caps from creating a dot where two
-  // right-start rays from adjacent tiles share the same edge midpoint.
-  const GIRIH_GAP_B = EDGE_LENGTH * 0.12;
-  for (const [a, p, b] of localGirihLines(tile.type)) {
-    const tdx = b.x - p.x, tdy = b.y - p.y;
-    const tlen = Math.sqrt(tdx * tdx + tdy * tdy);
-    const bx = tlen > GIRIH_GAP_B ? b.x - GIRIH_GAP_B * tdx / tlen : b.x;
-    const by = tlen > GIRIH_GAP_B ? b.y - GIRIH_GAP_B * tdy / tlen : b.y;
-    group.add(new Konva.Shape({
-      sceneFunc(ctx, shape) {
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.quadraticCurveTo(p.x, p.y, bx, by);
-        ctx.strokeShape(shape);
-      },
-      stroke: girihStroke,
-      strokeWidth: EDGE_LENGTH * 0.06,
-      lineCap: 'butt',
-      listening: false,
-      name: 'girih-line',
-      visible: _showGirih,
-    }));
+  const GIRIH_GAP = EDGE_LENGTH * 0.12;
+  const GIRIH_CROSS_GAP = EDGE_LENGTH * 0.30;
+  const lines = localGirihLines(tile.type);
+
+  // Compute pairwise interior crossings using chord (a→b) approximation.
+  // The line that reaches the crossing earlier (lower t) goes under.
+  const underTs = lines.map(() => /** @type {number[]} */ ([]));
+  for (let i = 0; i < lines.length; i++) {
+    for (let j = i + 1; j < lines.length; j++) {
+      const [ai, , bi] = lines[i];
+      const [aj, , bj] = lines[j];
+      const d1x = bi.x - ai.x, d1y = bi.y - ai.y;
+      const d2x = bj.x - aj.x, d2y = bj.y - aj.y;
+      const denom = d1x * d2y - d1y * d2x;
+      if (Math.abs(denom) < 1e-9) continue;
+      const dx = aj.x - ai.x, dy = aj.y - ai.y;
+      const t1 = (dx * d2y - dy * d2x) / denom;
+      const t2 = (dx * d1y - dy * d1x) / denom;
+      const eps = 0.05; // ignore crossings too close to endpoints
+      if (t1 < eps || t1 > 1 - eps || t2 < eps || t2 > 1 - eps) continue;
+      // Iterate to find the true Bézier–Bézier crossing (not just chord crossing).
+      // Each step projects onto one curve then the other; converges in 3–4 steps.
+      const [, pi] = lines[i], [, pj] = lines[j];
+      let pt = { x: ai.x + t1 * (bi.x - ai.x), y: ai.y + t1 * (bi.y - ai.y) };
+      for (let r = 0; r < 4; r++) {
+        const tir = _bezierClosestT(ai, pi, bi, pt);
+        const tjr = _bezierClosestT(aj, pj, bj, pt);
+        const qi = _bezierPoint(ai, pi, bi, tir);
+        const qj = _bezierPoint(aj, pj, bj, tjr);
+        pt = { x: (qi.x + qj.x) / 2, y: (qi.y + qj.y) / 2 };
+      }
+      const ti = _bezierClosestT(ai, pi, bi, pt);
+      const tj = _bezierClosestT(aj, pj, bj, pt);
+      if (ti < tj) underTs[i].push(ti);
+      else         underTs[j].push(tj);
+    }
+  }
+
+  for (let li = 0; li < lines.length; li++) {
+    const [a, p, b] = lines[li];
+
+    // Convert b-end edge-gap to t-space: tangent at t=1 is 2(b−p),
+    // so stopping GIRIH_GAP coordinate-units short → tEnd = 1 − gap/(2|b−p|).
+    const btdx = b.x - p.x, btdy = b.y - p.y;
+    const btlen = Math.sqrt(btdx * btdx + btdy * btdy);
+    const tEnd = btlen > 1e-9 ? Math.max(0.01, 1 - GIRIH_GAP / (2 * btlen)) : 0.99;
+
+    // Interior crossing gap half-width in t-space (scaled by chord length).
+    const chord = Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2);
+    const tGap = chord > 1e-9 ? GIRIH_CROSS_GAP / chord / 2 : 0.06;
+
+    // Build visible intervals between gaps.
+    const crossings = underTs[li].slice().sort((x, y) => x - y);
+    const intervals = [];
+    let tCur = 0;
+    for (const tc of crossings) {
+      const te = Math.min(tc - tGap, tEnd);
+      if (te > tCur + 1e-6) intervals.push([tCur, te]);
+      tCur = tc + tGap;
+    }
+    if (tEnd > tCur + 1e-6) intervals.push([tCur, tEnd]);
+
+    for (const [ts, te] of intervals) {
+      if (te <= ts + 1e-6) continue;
+      const { a: sa, p: sp, b: sb } = _bezierSlice(a, p, b, ts, te);
+      group.add(new Konva.Shape({
+        sceneFunc(ctx, shape) {
+          ctx.beginPath();
+          ctx.moveTo(sa.x, sa.y);
+          ctx.quadraticCurveTo(sp.x, sp.y, sb.x, sb.y);
+          ctx.strokeShape(shape);
+        },
+        stroke: girihStroke,
+        strokeWidth: EDGE_LENGTH * 0.06,
+        lineCap: 'round',
+        listening: false,
+        name: 'girih-line',
+        visible: _showGirih,
+      }));
+    }
   }
 
   // Edge hit areas (invisible)
