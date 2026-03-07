@@ -4,7 +4,7 @@
 
 import {
   doUndo, doRedo, toggleGirih, toggleTiles, toggleMultiselect,
-  groupSelected, deleteMultiSelected, cloneSelected,
+  groupSelected, deleteMultiSelected, cloneSelected, deleteSelected,
   doCreateProject, doSwitchProject, doRenameProject, doDeleteProject,
   doImportProject, getProjectsList, getCurrentProjectName, getExportData,
 } from './canvas.js';
@@ -29,6 +29,7 @@ const ACTION_HANDLERS = {
   redo: doRedo,
   group: groupSelected,
   clone: cloneSelected,
+  delete: deleteSelected,
   deleteMulti: deleteMultiSelected,
   menu: () => window.openModal?.('modal-menu'),
   projects: () => window.openProjectsModal?.(),
@@ -108,6 +109,13 @@ function updateTopbarState(s) {
   const menuGirhBtn = document.getElementById('menu-girih');
   if (girhBtn) girhBtn.dataset.active = s.showGirih ? 'true' : 'false';
   if (menuGirhBtn) menuGirhBtn.dataset.active = s.showGirih ? 'true' : 'false';
+
+  // In normal mode, show/hide delete button based on selection
+  if (!s.multiselect) {
+    const deleteBtn = document.getElementById('btn-delete');
+    const hasSelection = !!s.selectedGroupId;
+    if (deleteBtn) deleteBtn.style.display = hasSelection ? 'flex' : 'none';
+  }
 
   // In multiselect mode, enable/disable action buttons based on selection
   if (s.multiselect) {
