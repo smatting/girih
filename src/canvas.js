@@ -1091,6 +1091,7 @@ export function deleteMultiSelected() {
     _tileNodes.delete(id);
   }
   _multiIds.clear();
+  _multiselect = false;
   _renderScene();
   _notify();
 }
