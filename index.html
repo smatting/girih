@@ -428,11 +428,13 @@
 
     // Menu action handler
     window.menuAction = (action) => {
-      closeModal('modal-menu');
       const actionMap = {
         'toggleTiles': () => window.toggleTilesAction?.(),
         'toggleGirih': () => window.toggleGirhAction?.(),
-        'projects': () => openProjectsModal(),
+        'projects': () => {
+          closeModal('modal-menu');
+          openProjectsModal();
+        },
       };
       if (actionMap[action]) actionMap[action]();
     };
