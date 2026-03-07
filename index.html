@@ -173,19 +173,13 @@
 <body>
   <div id="app">
     <nav>
-      <!-- Menu button -->
-      <ul>
-        <li><button id="btn-menu" data-action="menu" title="More options"><i class="fa-solid fa-bars"></i></button></li>
-      </ul>
-
-      <!-- Normal mode buttons -->
       <ul id="nav-normal">
+        <li><button id="btn-menu" data-action="menu" title="More options"><i class="fa-solid fa-bars"></i></button></li>
         <li><button id="btn-multiselect" data-action="toggleMultiselect" title="Toggle multiselect mode"><i class="fa-solid fa-object-group"></i></button></li>
         <li><button id="btn-undo" data-action="undo" title="Undo"><i class="fa-solid fa-undo"></i></button></li>
         <li><button id="btn-redo" data-action="redo" title="Redo"><i class="fa-solid fa-redo"></i></button></li>
       </ul>
 
-      <!-- Multiselect mode buttons -->
       <ul id="nav-multiselect" style="display: none;">
         <li><button id="btn-done" data-action="toggleMultiselect" title="Exit multiselect mode"><i class="fa-solid fa-check"></i></button></li>
         <li><button id="btn-group" data-action="group" title="Group selected tiles"><i class="fa-solid fa-object-group"></i></button></li>
