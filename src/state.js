@@ -219,13 +219,55 @@ export function pushHistoryAndBring(groupId) {
 
 export function snapGroupToEdge(movingGroupId, activeEdge, candidateEdge) {
   _pushHistory();
+
   const movingTiles = getTilesByGroup(movingGroupId);
-  const ae = activeEdge, ce = candidateEdge;
-  const dx = ce.a.x - ae.a.x, dy = ce.a.y - ae.a.y;
+  const DEG_PER_RAD = 180 / Math.PI;
+
+  // Direction vectors
+  const aeDx = activeEdge.b.x - activeEdge.a.x;
+  const aeDy = activeEdge.b.y - activeEdge.a.y;
+  const ceDx = candidateEdge.b.x - candidateEdge.a.x;
+  const ceDy = candidateEdge.b.y - candidateEdge.a.y;
+
+  const angleActive = Math.atan2(aeDy, aeDx);
+  // Target: candidate reversed
+  const angleTarget = Math.atan2(-ceDy, -ceDx);
+  let dAngle = angleTarget - angleActive;
+  // Normalize to [-PI, PI]
+  while (dAngle > Math.PI) dAngle -= 2 * Math.PI;
+  while (dAngle < -Math.PI) dAngle += 2 * Math.PI;
+
+  // Pivot: midpoint of active edge
+  const pivotX = (activeEdge.a.x + activeEdge.b.x) / 2;
+  const pivotY = (activeEdge.a.y + activeEdge.b.y) / 2;
+
+  const cos = Math.cos(dAngle), sin = Math.sin(dAngle);
+  const dAngleDeg = dAngle * DEG_PER_RAD;
+
   for (const t of movingTiles) {
-    t.transform.x += dx;
-    t.transform.y += dy;
+    const lx = t.transform.x - pivotX, ly = t.transform.y - pivotY;
+    t.transform.x = cos * lx - sin * ly + pivotX;
+    t.transform.y = sin * lx + cos * ly + pivotY;
+    t.transform.rotation = ((t.transform.rotation + dAngleDeg) % 360 + 360) % 360;
   }
+
+  // Recompute active edge world position after rotation
+  const activeTile = getTile(activeEdge.tileId);
+  const newWE = worldEdges(activeTile)[activeEdge.edgeIndex];
+
+  // Translation
+  const candMidX = (candidateEdge.a.x + candidateEdge.b.x) / 2;
+  const candMidY = (candidateEdge.a.y + candidateEdge.b.y) / 2;
+  const newMidX = (newWE.a.x + newWE.b.x) / 2;
+  const newMidY = (newWE.a.y + newWE.b.y) / 2;
+  const tx = candMidX - newMidX, ty = candMidY - newMidY;
+
+  for (const t of movingTiles) {
+    t.transform.x += tx;
+    t.transform.y += ty;
+  }
+
+  // Merge groups
   const candTile = getTile(candidateEdge.tileId);
   const newGroupId = candTile.groupId;
   for (const t of movingTiles) t.groupId = newGroupId;

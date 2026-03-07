@@ -358,16 +358,29 @@ function _updateTileNode(tile) {
   node.rotation(tile.transform.rotation);
 
   // Update fill (in case intensity changed)
-  const color = blendColor(TILE_COLORS[tile.type], COLOR_INTENSITY);
+  let color = blendColor(TILE_COLORS[tile.type], COLOR_INTENSITY);
   const shape = node.findOne('.tile-shape');
   if (shape) {
-    shape.fill(color);
     // Highlight
     const isSelected = _multiselect
       ? _multiIds.has(tile.id)
       : (tile.groupId === _selectedGroupId);
-    shape.stroke(isSelected ? 'rgba(255,255,255,0.9)' : 'rgba(15,15,30,0.7)');
-    shape.strokeWidth(isSelected ? 3 : 1.5);
+
+    // Apply white tint to selected tiles
+    if (isSelected) {
+      // Parse rgb and blend with white (70% white, 30% original)
+      const match = color.match(/rgb\((\d+),(\d+),(\d+)\)/);
+      if (match) {
+        const r = Math.round(parseInt(match[1]) * 0.3 + 255 * 0.7);
+        const g = Math.round(parseInt(match[2]) * 0.3 + 255 * 0.7);
+        const b = Math.round(parseInt(match[3]) * 0.3 + 255 * 0.7);
+        color = `rgb(${r},${g},${b})`;
+      }
+    }
+
+    shape.fill(color);
+    shape.stroke('rgba(15,15,30,0.7)');
+    shape.strokeWidth(1.5);
   }
 }
 
