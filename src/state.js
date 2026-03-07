@@ -1,24 +1,115 @@
 /**
- * state.js — Scene data model and undo/redo ring buffer
+ * state.js — Project-based scene data model with undo/redo
  */
 
 import { worldVerts, worldEdges, aabb } from './tiles.js';
 
 const UNDO_SIZE = 10;
-const STORAGE_KEY = 'girih_scene_v1';
+const STORAGE_KEY = 'girih_projects_v1';
 
-let _scene = {
-  tiles: [],
-  zOrder: [],
-};
+// ── UUID generation ───────────────────────────────────────────────────────────
+function generateUUID() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.random() * 16 | 0;
+    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
 
-let _history = [];
-let _historyIndex = -1;
-
-// ── ID generation ─────────────────────────────────────────────────────────────
+// ── ID generation ─────────────────────────────────────────────────────────
 let _idCounter = 1;
 export function newId() {
   return `i${_idCounter++}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+// ── Project structure ─────────────────────────────────────────────────────
+let _projects = new Map(); // Map<projectId, Project>
+let _activeProjectId = null;
+
+// Project = { id, name, scene, history, historyIndex }
+
+let _scene = { tiles: [], zOrder: [] };
+let _history = [];
+let _historyIndex = -1;
+
+// ── Project creation & management ─────────────────────────────────────────
+export function createProject(name = 'Untitled Project') {
+  const id = generateUUID();
+  const project = {
+    id,
+    name,
+    scene: { tiles: [], zOrder: [] },
+    history: [{ tiles: [], zOrder: [] }],
+    historyIndex: 0,
+  };
+  _projects.set(id, project);
+  _persist();
+  return id;
+}
+
+export function getProjects() {
+  return Array.from(_projects.values()).map(p => ({ id: p.id, name: p.name }));
+}
+
+export function renameProject(projectId, newName) {
+  const project = _projects.get(projectId);
+  if (project) {
+    project.name = newName;
+    _persist();
+  }
+}
+
+export function deleteProject(projectId) {
+  if (_projects.size <= 1) return; // Keep at least one project
+  _projects.delete(projectId);
+  if (_activeProjectId === projectId) {
+    _activeProjectId = _projects.keys().next().value;
+    _loadActiveProject();
+  }
+  _persist();
+}
+
+export function switchProject(projectId) {
+  if (!_projects.has(projectId)) return;
+  if (_activeProjectId === projectId) return;
+
+  // Save current project state
+  if (_activeProjectId) {
+    const current = _projects.get(_activeProjectId);
+    current.scene = _scene;
+    current.history = _history;
+    current.historyIndex = _historyIndex;
+  }
+
+  // Switch to new project and clear history
+  _activeProjectId = projectId;
+  _loadActiveProject();
+  _persist();
+}
+
+function _loadActiveProject() {
+  if (!_activeProjectId || !_projects.has(_activeProjectId)) {
+    if (_projects.size === 0) {
+      // Create default project if none exist
+      _activeProjectId = createProject('Default Project');
+    } else {
+      _activeProjectId = _projects.keys().next().value;
+    }
+  }
+
+  const project = _projects.get(_activeProjectId);
+  _scene = JSON.parse(JSON.stringify(project.scene));
+  _history = JSON.parse(JSON.stringify(project.history));
+  _historyIndex = project.historyIndex;
+}
+
+export function getActiveProjectId() {
+  return _activeProjectId;
+}
+
+export function getActiveProjectName() {
+  const project = _projects.get(_activeProjectId);
+  return project ? project.name : 'Unknown';
 }
 
 // ── Scene accessors ───────────────────────────────────────────────────────────
@@ -64,7 +155,7 @@ export function redo() {
   _persist();
 }
 
-// ── Mutations ────────────────────────────────────────────────────────────────
+// ── Mutations ────────────────────────────────────────────────────────────
 
 export function addTile(tile) {
   _pushHistory();
@@ -98,24 +189,27 @@ export function translateTiles(ids, dx, dy) {
 }
 
 /** Rotate tiles around world point (cx, cy) by deltaAngle degrees */
-export function rotateTilesAround(ids, cx, cy, dAngleDeg) {
-  const r = dAngleDeg * Math.PI / 180;
-  const cos = Math.cos(r), sin = Math.sin(r);
+export function rotateTilesAround(ids, cx, cy, deltaAngle) {
   for (const id of ids) {
     const t = getTile(id);
-    if (!t) continue;
-    const lx = t.transform.x - cx, ly = t.transform.y - cy;
-    t.transform.x = cos * lx - sin * ly + cx;
-    t.transform.y = sin * lx + cos * ly + cy;
-    t.transform.rotation = ((t.transform.rotation + dAngleDeg) % 360 + 360) % 360;
+    if (t) {
+      const c = Math.cos(deltaAngle * Math.PI / 180);
+      const s = Math.sin(deltaAngle * Math.PI / 180);
+      const x = t.transform.x - cx, y = t.transform.y - cy;
+      t.transform.x = cx + x * c - y * s;
+      t.transform.y = cy + x * s + y * c;
+      t.transform.rotation += deltaAngle;
+    }
   }
   _persist();
 }
 
 export function bringGroupToTop(groupId) {
-  const ids = getTilesByGroup(groupId).map(t => t.id);
-  _scene.zOrder = _scene.zOrder.filter(id => !ids.includes(id));
-  _scene.zOrder.push(...ids);
+  _pushHistory();
+  const gTiles = getTilesByGroup(groupId);
+  const gIds = new Set(gTiles.map(t => t.id));
+  _scene.zOrder = _scene.zOrder.filter(z => !gIds.has(z)).concat([...gIds]);
+  _persist();
 }
 
 export function pushHistoryAndBring(groupId) {
@@ -123,79 +217,27 @@ export function pushHistoryAndBring(groupId) {
   bringGroupToTop(groupId);
 }
 
-/**
- * Snap the moving group's active edge to the candidate edge.
- * Both edges are in world space: { a, b, tileId, edgeIndex }
- * Returns final offset applied (for animation).
- */
 export function snapGroupToEdge(movingGroupId, activeEdge, candidateEdge) {
   _pushHistory();
-
   const movingTiles = getTilesByGroup(movingGroupId);
-  const DEG_PER_RAD = 180 / Math.PI;
-
-  // Direction vectors
-  const aeDx = activeEdge.b.x - activeEdge.a.x;
-  const aeDy = activeEdge.b.y - activeEdge.a.y;
-  const ceDx = candidateEdge.b.x - candidateEdge.a.x;
-  const ceDy = candidateEdge.b.y - candidateEdge.a.y;
-
-  const angleActive = Math.atan2(aeDy, aeDx);
-  // Target: candidate reversed
-  const angleTarget = Math.atan2(-ceDy, -ceDx);
-  let dAngle = angleTarget - angleActive;
-  // Normalize to [-PI, PI]
-  while (dAngle > Math.PI) dAngle -= 2 * Math.PI;
-  while (dAngle < -Math.PI) dAngle += 2 * Math.PI;
-
-  // Pivot: midpoint of active edge
-  const pivotX = (activeEdge.a.x + activeEdge.b.x) / 2;
-  const pivotY = (activeEdge.a.y + activeEdge.b.y) / 2;
-
-  const cos = Math.cos(dAngle), sin = Math.sin(dAngle);
-  const dAngleDeg = dAngle * DEG_PER_RAD;
-
+  const ae = activeEdge, ce = candidateEdge;
+  const dx = ce.a.x - ae.a.x, dy = ce.a.y - ae.a.y;
   for (const t of movingTiles) {
-    const lx = t.transform.x - pivotX, ly = t.transform.y - pivotY;
-    t.transform.x = cos * lx - sin * ly + pivotX;
-    t.transform.y = sin * lx + cos * ly + pivotY;
-    t.transform.rotation = ((t.transform.rotation + dAngleDeg) % 360 + 360) % 360;
+    t.transform.x += dx;
+    t.transform.y += dy;
   }
-
-  // Recompute active edge world position after rotation
-  const activeTile = getTile(activeEdge.tileId);
-  const newWE = worldEdges(activeTile)[activeEdge.edgeIndex];
-
-  // Translation
-  const candMidX = (candidateEdge.a.x + candidateEdge.b.x) / 2;
-  const candMidY = (candidateEdge.a.y + candidateEdge.b.y) / 2;
-  const newMidX = (newWE.a.x + newWE.b.x) / 2;
-  const newMidY = (newWE.a.y + newWE.b.y) / 2;
-  const tx = candMidX - newMidX, ty = candMidY - newMidY;
-
-  for (const t of movingTiles) {
-    t.transform.x += tx;
-    t.transform.y += ty;
-  }
-
-  // Merge groups
-  const candidateTile = getTile(candidateEdge.tileId);
-  const targetGroupId = candidateTile.groupId;
-  for (const t of movingTiles) {
-    t.groupId = targetGroupId;
-  }
-
-  bringGroupToTop(targetGroupId);
+  const candTile = getTile(candidateEdge.tileId);
+  const newGroupId = candTile.groupId;
+  for (const t of movingTiles) t.groupId = newGroupId;
   _persist();
-  return { tx, ty };
 }
 
 export function assignNewGroup(ids) {
   _pushHistory();
-  const gid = newId();
+  const newGroupId = newId();
   for (const id of ids) {
     const t = getTile(id);
-    if (t) t.groupId = gid;
+    if (t) t.groupId = newGroupId;
   }
   _persist();
 }
@@ -203,7 +245,6 @@ export function assignNewGroup(ids) {
 export function cloneTiles(ids, offsetX, offsetY) {
   _pushHistory();
   const newGroupId = newId();
-  const cloned = [];
   for (const id of ids) {
     const src = getTile(id);
     if (!src) continue;
@@ -215,10 +256,8 @@ export function cloneTiles(ids, offsetX, offsetY) {
     };
     _scene.tiles.push(nt);
     _scene.zOrder.push(nt.id);
-    cloned.push(nt);
   }
   _persist();
-  return cloned;
 }
 
 /**
@@ -234,21 +273,89 @@ export function groupBBoxCenter(groupId) {
 
 // ── Persistence ───────────────────────────────────────────────────────────────
 function _persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(_scene)); } catch (e) {}
+  try {
+    // Save all projects to storage
+    const data = {
+      projects: Array.from(_projects.values()),
+      activeProjectId: _activeProjectId,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (e) {}
 }
 
 export function loadScene() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      _scene = JSON.parse(raw);
-      for (const t of _scene.tiles) {
-        if (t.transform.rotation == null) t.transform.rotation = 0;
+      const data = JSON.parse(raw);
+      _projects.clear();
+      for (const project of data.projects || []) {
+        _projects.set(project.id, project);
       }
+      _activeProjectId = data.activeProjectId;
+    }
+
+    // Ensure we have at least one project
+    if (_projects.size === 0) {
+      _activeProjectId = createProject('Default Project');
+    } else if (!_activeProjectId) {
+      _activeProjectId = _projects.keys().next().value;
+    }
+
+    _loadActiveProject();
+
+    // Migrate old format if needed
+    for (const t of _scene.tiles) {
+      if (t.transform.rotation == null) t.transform.rotation = 0;
     }
   } catch (e) {
-    _scene = { tiles: [], zOrder: [] };
+    _projects.clear();
+    _activeProjectId = createProject('Default Project');
+    _loadActiveProject();
   }
-  _history = [_snapshot()];
-  _historyIndex = 0;
+}
+
+// ── Export/Import ──────────────────────────────────────────────────────────
+export function exportSceneData() {
+  const project = _projects.get(_activeProjectId);
+  return {
+    tiles: _scene.tiles,
+    zOrder: _scene.zOrder,
+    history: _history,
+    meta: {
+      projectId: _activeProjectId,
+      projectName: project ? project.name : 'Unknown',
+      version: 1,
+    },
+  };
+}
+
+export function importSceneData(data, legacyName = null) {
+  // Check if it's the new format with meta field and valid projectId
+  if (data.meta && data.meta.projectId) {
+    // Import as new project with existing ID
+    const importedProject = {
+      id: data.meta.projectId,
+      name: data.meta.projectName || 'Imported Project',
+      scene: { tiles: data.tiles || [], zOrder: data.zOrder || [] },
+      history: data.history ? [{ tiles: [], zOrder: [] }, ...data.history] : [{ tiles: data.tiles || [], zOrder: data.zOrder || [] }],
+      historyIndex: 0,
+    };
+    _projects.set(importedProject.id, importedProject);
+    _activeProjectId = importedProject.id;
+  } else {
+    // Legacy format (no meta or no projectId) - create new project with unique ID
+    const importedProject = {
+      id: generateUUID(),
+      name: legacyName || 'Imported Project',
+      scene: { tiles: data.tiles || [], zOrder: data.zOrder || [] },
+      history: data.history ? [{ tiles: [], zOrder: [] }, ...data.history] : [{ tiles: data.tiles || [], zOrder: data.zOrder || [] }],
+      historyIndex: 0,
+    };
+    _projects.set(importedProject.id, importedProject);
+    _activeProjectId = importedProject.id;
+  }
+
+  _loadActiveProject();
+  _persist();
 }

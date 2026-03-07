@@ -4,30 +4,46 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>Girih</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #1a1a2e; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 
     #app { display: flex; flex-direction: column; width: 100%; height: 100%; }
 
-    /* Top bar */
-    #topbar {
-      height: 56px;
+    #app.multiselect-mode {
+      background: linear-gradient(rgba(220, 50, 50, 0.15), rgba(220, 50, 50, 0.15)), #1a1a2e;
+    }
+
+    /* Top bar - semantic nav with Pico styling */
+    nav {
       background: rgba(15, 15, 30, 0.92);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid rgba(255,255,255,0.08);
-      display: flex;
-      align-items: center;
-      padding: 0 12px;
-      gap: 8px;
+      padding: 0.5rem 0.75rem;
       z-index: 100;
       flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
     }
-    #topbar .spacer { flex: 1; }
-    .tb-btn {
+
+    nav ul {
+      display: flex;
+      list-style: none;
+      margin: 0;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    nav > ul:last-child {
+      margin-left: auto;
+    }
+
+    nav button {
       height: 40px;
-      min-width: 44px;
-      padding: 0 14px;
+      padding: 0 0.875rem;
       border: 1px solid rgba(255,255,255,0.15);
       border-radius: 10px;
       background: rgba(255,255,255,0.06);
@@ -36,21 +52,94 @@
       font-weight: 500;
       cursor: pointer;
       transition: background 0.15s, border-color 0.15s;
-      display: flex; align-items: center; gap: 6px;
       touch-action: manipulation;
       user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.375rem;
     }
-    .tb-btn:active, .tb-btn.active {
+
+    nav button i {
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+    }
+
+    nav button:hover {
+      background: rgba(255,255,255,0.12);
+      border-color: rgba(255,255,255,0.25);
+    }
+
+    nav button:active, nav button[data-active="true"] {
       background: rgba(255,255,255,0.15);
       border-color: rgba(255,255,255,0.3);
     }
-    .tb-btn:disabled {
+
+    nav button:disabled {
       opacity: 0.3;
       cursor: default;
     }
-    .tb-btn.danger { color: #e06c75; border-color: rgba(224,108,117,0.3); }
-    .tb-btn.danger:active { background: rgba(224,108,117,0.15); }
-    .tb-btn.inactive { opacity: 0.35; }
+
+    nav button[data-danger="true"] {
+      color: #e06c75;
+      border-color: rgba(224,108,117,0.3);
+    }
+
+    nav button[data-danger="true"]:active {
+      background: rgba(224,108,117,0.15);
+    }
+
+    /* Burger menu - details/summary */
+    nav details {
+      position: relative;
+    }
+
+    nav summary {
+      cursor: pointer;
+      color: rgba(255,255,255,0.85);
+      padding: 0 0.5rem;
+      list-style: none;
+    }
+
+    nav summary::-webkit-details-marker {
+      display: none;
+    }
+
+    nav details[open] summary {
+      background: rgba(255,255,255,0.12);
+    }
+
+    nav details ul {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      flex-direction: column;
+      background: rgba(15, 15, 30, 0.98);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 8px;
+      padding: 0.5rem;
+      margin-top: 0.5rem;
+      min-width: 150px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    nav details ul li {
+      width: 100%;
+    }
+
+    nav details ul button {
+      width: 100%;
+      justify-content: flex-start;
+      padding: 0.5rem 0.75rem;
+    }
+
+    nav details ul button[data-toggle="true"][data-active="true"]::before {
+      content: '✓ ';
+      color: #56c596;
+      margin-right: 0.25rem;
+      font-weight: bold;
+    }
 
     /* Main area */
     #main { display: flex; flex: 1; overflow: hidden; }
@@ -110,7 +199,39 @@
 </head>
 <body>
   <div id="app">
-    <div id="topbar"></div>
+    <nav>
+      <!-- Normal mode buttons -->
+      <ul id="nav-normal">
+        <li><button id="btn-multiselect" data-action="toggleMultiselect" title="Toggle multiselect mode"><i class="fa-solid fa-object-group"></i></button></li>
+        <li><button id="btn-undo" data-action="undo" title="Undo"><i class="fa-solid fa-undo"></i></button></li>
+        <li><button id="btn-redo" data-action="redo" title="Redo"><i class="fa-solid fa-redo"></i></button></li>
+      </ul>
+
+      <!-- Multiselect mode buttons -->
+      <ul id="nav-multiselect" style="display: none;">
+        <li><button id="btn-done" data-action="toggleMultiselect" title="Exit multiselect mode"><i class="fa-solid fa-check"></i> Done</button></li>
+        <li><button id="btn-group" data-action="group" title="Group selected tiles"><i class="fa-solid fa-object-group"></i> Group</button></li>
+        <li><button id="btn-clone" data-action="clone" title="Clone selected tiles"><i class="fa-solid fa-copy"></i> Clone</button></li>
+        <li><button id="btn-delete-multi" data-action="deleteMulti" data-danger="true" title="Delete selected tiles"><i class="fa-solid fa-trash"></i> Delete</button></li>
+        <li><button id="btn-undo-m" data-action="undo" title="Undo"><i class="fa-solid fa-undo"></i></button></li>
+        <li><button id="btn-redo-m" data-action="redo" title="Redo"><i class="fa-solid fa-redo"></i></button></li>
+      </ul>
+
+      <!-- Main menu -->
+      <ul style="margin-left: auto;">
+        <li>
+          <details id="menu-secondary">
+            <summary title="More options"><i class="fa-solid fa-ellipsis-vertical"></i></summary>
+            <ul>
+              <li><button id="btn-tiles" data-action="toggleTiles" data-toggle="true" title="Toggle tiles"><i class="fa-solid fa-border"></i> Tiles</button></li>
+              <li><button id="btn-girih" data-action="toggleGirih" data-toggle="true" title="Toggle girih"><i class="fa-solid fa-hashtag"></i> Girih</button></li>
+              <li><hr style="margin: 0.5rem 0; border: none; border-top: 1px solid rgba(255,255,255,0.15);"></li>
+              <li><button id="btn-projects" data-action="projects"><i class="fa-solid fa-folder"></i> Projects</button></li>
+            </ul>
+          </details>
+        </li>
+      </ul>
+    </nav>
     <div id="main">
       <div id="sidebar"></div>
       <div id="canvas-container">
@@ -119,6 +240,393 @@
     </div>
   </div>
   <canvas id="drag-ghost" width="80" height="80"></canvas>
+
+  <!-- Modals -->
+  <style>
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal {
+      background: rgba(26, 26, 46, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      padding: 2rem;
+      min-width: 300px;
+      max-width: 500px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+    }
+
+    .modal h2 {
+      color: rgba(255, 255, 255, 0.9);
+      margin: 0 0 1.5rem 0;
+      font-size: 1.25rem;
+    }
+
+    .modal input,
+    .modal button {
+      width: 100%;
+      padding: 0.75rem;
+      margin: 0.5rem 0;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .modal input {
+      font-family: inherit;
+    }
+
+    .modal input::placeholder {
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    .modal input:focus {
+      outline: none;
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .modal button:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .modal button.primary {
+      background: rgba(86, 197, 150, 0.2);
+      border-color: rgba(86, 197, 150, 0.5);
+      color: #56c596;
+    }
+
+    .modal button.primary:hover {
+      background: rgba(86, 197, 150, 0.3);
+    }
+
+    .modal button.danger {
+      background: rgba(224, 108, 117, 0.2);
+      border-color: rgba(224, 108, 117, 0.5);
+      color: #e06c75;
+    }
+
+    .modal button.danger:hover {
+      background: rgba(224, 108, 117, 0.3);
+    }
+
+    .modal-buttons {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 1.5rem;
+    }
+
+    .modal-buttons button {
+      flex: 1;
+      margin: 0;
+    }
+
+    .modal-list {
+      max-height: 300px;
+      overflow-y: auto;
+      margin: 1rem 0;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .modal-list button {
+      width: 100%;
+      padding: 0.75rem;
+      margin: 0;
+      border: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: transparent;
+      text-align: left;
+      border-radius: 0;
+      transition: background 0.15s;
+    }
+
+    .modal-list button:last-child {
+      border-bottom: none;
+    }
+
+    .modal-list button:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+  </style>
+
+  <!-- Projects Modal -->
+  <div id="modal-projects" class="modal-overlay">
+    <div class="modal" style="max-width: 600px;">
+      <h2>Projects</h2>
+
+      <!-- New Project Section -->
+      <div style="margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.15);">
+        <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+          <input id="new-project-input" type="text" placeholder="New project name" />
+          <button class="primary" onclick="confirmNewProject()" style="flex: 0; min-width: 100px;"><i class="fa-solid fa-plus"></i> Create</button>
+        </div>
+      </div>
+
+      <!-- Projects List Section -->
+      <div style="margin-bottom: 1.5rem;">
+        <h3 style="color: rgba(255,255,255,0.7); font-size: 12px; text-transform: uppercase; margin-bottom: 0.75rem;">Projects</h3>
+        <div id="projects-list-container" class="modal-list"></div>
+      </div>
+
+      <!-- Actions for Selected Project -->
+      <div id="project-actions" style="display: none; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.15);">
+        <div style="display: flex; gap: 0.5rem;">
+          <input id="rename-project-input" type="text" placeholder="Project name" style="flex: 1;" />
+          <button class="primary" onclick="confirmRenameProject()" style="flex: 0;"><i class="fa-solid fa-pen-to-square"></i> Rename</button>
+          <button class="danger" onclick="confirmDeleteProject()" style="flex: 0;"><i class="fa-solid fa-trash"></i> Delete</button>
+        </div>
+      </div>
+
+      <!-- Import/Export Section -->
+      <div style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.15);">
+        <div style="display: flex; gap: 0.5rem;">
+          <button onclick="triggerImport()" style="flex: 1;"><i class="fa-solid fa-upload"></i> Import Project</button>
+          <button onclick="exportCurrentProject()" class="primary" style="flex: 1;"><i class="fa-solid fa-download"></i> Export Project</button>
+        </div>
+      </div>
+
+      <div class="modal-buttons" style="margin-top: 1.5rem;">
+        <button onclick="closeModal('modal-projects')" style="flex: 1;">Close</button>
+      </div>
+
+      <!-- Hidden file input for import -->
+      <input id="import-file-input" type="file" accept=".json" style="display: none;" onchange="handleImportFile(event)" />
+    </div>
+  </div>
+
+  <script>
+    // Modal utilities
+    function openModal(modalId) {
+      const modal = document.getElementById(modalId);
+      if (modal) modal.classList.add('active');
+    }
+
+    function closeModal(modalId) {
+      const modal = document.getElementById(modalId);
+      if (modal) {
+        modal.classList.remove('active');
+        if (modalId === 'modal-projects') {
+          document.getElementById('new-project-input').value = '';
+          document.getElementById('rename-project-input').value = '';
+          document.getElementById('project-actions').style.display = 'none';
+          window.selectedProjectId = null;
+        }
+      }
+    }
+
+    // Open Projects Modal
+    function openProjectsModal() {
+      renderProjectsList();
+      openModal('modal-projects');
+      document.getElementById('new-project-input').focus();
+    }
+
+    // Render Projects List
+    function renderProjectsList() {
+      const projects = window.getProjectsListAction();
+      const listEl = document.getElementById('projects-list-container');
+      const actionsEl = document.getElementById('project-actions');
+      listEl.innerHTML = '';
+
+      for (const project of projects) {
+        const btn = document.createElement('button');
+        btn.textContent = project.name;
+        btn.style.display = 'flex';
+        btn.style.justifyContent = 'space-between';
+        btn.style.alignItems = 'center';
+        btn.onclick = (e) => {
+          e.preventDefault();
+          selectProject(project.id, project.name);
+        };
+        listEl.appendChild(btn);
+      }
+    }
+
+    // Select Project
+    function selectProject(projectId, projectName) {
+      window.selectedProjectId = projectId;
+      const inputEl = document.getElementById('rename-project-input');
+      const actionsEl = document.getElementById('project-actions');
+      inputEl.value = projectName;
+      actionsEl.style.display = 'block';
+      inputEl.focus();
+      inputEl.select();
+
+      // Switch to project immediately
+      window.doSwitchProjectAction(projectId);
+    }
+
+    // Confirm New Project
+    function confirmNewProject() {
+      const name = document.getElementById('new-project-input').value.trim();
+      if (!name) {
+        alert('Please enter a project name');
+        return;
+      }
+      window.doCreateProjectAction(name);
+      document.getElementById('new-project-input').value = '';
+      renderProjectsList();
+    }
+
+    // Confirm Rename Project
+    function confirmRenameProject() {
+      const projectId = window.selectedProjectId;
+      if (!projectId) {
+        alert('Please select a project to rename');
+        return;
+      }
+      const newName = document.getElementById('rename-project-input').value.trim();
+      if (!newName) {
+        alert('Please enter a project name');
+        return;
+      }
+      window.doRenameProjectAction(projectId, newName);
+      document.getElementById('project-actions').style.display = 'none';
+      renderProjectsList();
+      window.selectedProjectId = null;
+    }
+
+    // Confirm Delete Project
+    function confirmDeleteProject() {
+      const projectId = window.selectedProjectId;
+      if (!projectId) {
+        alert('Please select a project to delete');
+        return;
+      }
+      const projects = window.getProjectsListAction();
+      if (projects.length <= 1) {
+        alert('Cannot delete the last project');
+        return;
+      }
+      const projectName = projects.find(p => p.id === projectId)?.name;
+      if (!confirm(`Delete "${projectName}"?`)) return;
+      window.doDeleteProjectAction(projectId);
+      document.getElementById('project-actions').style.display = 'none';
+      renderProjectsList();
+      window.selectedProjectId = null;
+    }
+
+    // Trigger file import
+    function triggerImport() {
+      console.log('Trigger import clicked');
+      const fileInput = document.getElementById('import-file-input');
+      if (!fileInput) {
+        console.error('File input element not found');
+        alert('Error: File input not found');
+        return;
+      }
+      console.log('Clicking file input');
+      fileInput.click();
+    }
+
+    // Handle file import
+    function handleImportFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) {
+        console.error('No file selected');
+        return;
+      }
+
+      console.log('File selected:', file.name);
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          console.log('File parsed:', data);
+
+          // Check if doImportProjectAction is available
+          if (!window.doImportProjectAction) {
+            console.error('doImportProjectAction not available on window:', Object.keys(window).filter(k => k.includes('Import')));
+            alert('Error: Import function not available. Please reload the page.');
+            return;
+          }
+
+          // Check if it's a legacy export (no meta or no projectId)
+          if (!data.meta || !data.meta.projectId) {
+            // Legacy import - ask for project name
+            console.log('Detected legacy format');
+            const name = prompt('Project name for this import:', 'Imported Project');
+            if (!name) {
+              console.log('User cancelled import');
+              return;
+            }
+
+            console.log('Importing with name:', name);
+            window.doImportProjectAction(data, name);
+          } else {
+            // New format - import with existing ID and name
+            console.log('Detected new format with projectId:', data.meta.projectId);
+            window.doImportProjectAction(data, data.meta.projectName);
+          }
+
+          console.log('Import called, updating list');
+          renderProjectsList();
+          alert('Project imported successfully');
+        } catch (err) {
+          console.error('Import error:', err);
+          alert('Error importing project: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+
+      // Reset file input
+      event.target.value = '';
+    }
+
+    // Export current project
+    function exportCurrentProject() {
+      const projects = window.getProjectsListAction();
+      const selectedId = window.selectedProjectId;
+
+      if (!selectedId) {
+        alert('Please select a project to export');
+        return;
+      }
+
+      const project = projects.find(p => p.id === selectedId);
+      if (!project) {
+        alert('Project not found');
+        return;
+      }
+
+      // Switch to the project temporarily to export it
+      window.doSwitchProjectAction(selectedId);
+
+      // Get the export data
+      const data = window.getExportDataAction();
+
+      const json = JSON.stringify(data, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${project.name}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  </script>
+
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

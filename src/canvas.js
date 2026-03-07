@@ -13,6 +13,9 @@ import {
   bringGroupToTop, pushHistoryAndBring,
   snapGroupToEdge, groupBBoxCenter,
   undo, redo, canUndo, canRedo, assignNewGroup, removeTiles, cloneTiles,
+  exportSceneData, importSceneData,
+  createProject, getProjects, switchProject, deleteProject, renameProject,
+  getActiveProjectId, getActiveProjectName,
 } from './state.js';
 import { KDTree } from './kdtree.js';
 
@@ -1070,7 +1073,8 @@ export function toggleTiles() {
 }
 
 export function exportScene() {
-  const json = JSON.stringify(getScene(), null, 2);
+  const data = exportSceneData();
+  const json = JSON.stringify(data, null, 2);
   const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -1109,6 +1113,50 @@ function _notify() {
     showGirih: _showGirih,
     showTiles: _showTiles,
   });
+}
+
+// ── Project management ────────────────────────────────────────────────────────
+export function doCreateProject(name) {
+  const projectId = createProject(name);
+  switchProject(projectId);
+  _renderScene();
+  _notify();
+  return projectId;
+}
+
+export function doSwitchProject(projectId) {
+  switchProject(projectId);
+  _renderScene();
+  _notify();
+}
+
+export function doRenameProject(projectId, newName) {
+  renameProject(projectId, newName);
+  _notify();
+}
+
+export function doDeleteProject(projectId) {
+  deleteProject(projectId);
+  _renderScene();
+  _notify();
+}
+
+export function doImportProject(data, name) {
+  importSceneData(data, name);
+  _renderScene();
+  _notify();
+}
+
+export function getProjectsList() {
+  return getProjects();
+}
+
+export function getCurrentProjectName() {
+  return getActiveProjectName();
+}
+
+export function getExportData() {
+  return exportSceneData();
 }
 
 // ── Tile placement from sidebar drop ─────────────────────────────────────────
