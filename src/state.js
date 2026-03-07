@@ -316,6 +316,16 @@ export function groupBBoxCenter(groupId) {
 // ── Persistence ───────────────────────────────────────────────────────────────
 function _persist() {
   try {
+    // Save current project state to the project object before serializing
+    if (_activeProjectId) {
+      const project = _projects.get(_activeProjectId);
+      if (project) {
+        project.scene = _scene;
+        project.history = _history;
+        project.historyIndex = _historyIndex;
+      }
+    }
+
     // Save all projects to storage
     const data = {
       projects: Array.from(_projects.values()),
