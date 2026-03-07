@@ -4,7 +4,7 @@
 
 import {
   doUndo, doRedo, toggleGirih, toggleTiles, toggleMultiselect,
-  groupSelected, deleteMultiSelected, cloneSelected, deleteSelected,
+  groupSelected, deleteMultiSelected, cloneSelected, deleteSelectedGroup,
   doCreateProject, doSwitchProject, doRenameProject, doDeleteProject,
   doImportProject, getProjectsList, getCurrentProjectName, getExportData,
 } from './canvas.js';
@@ -29,7 +29,7 @@ const ACTION_HANDLERS = {
   redo: doRedo,
   group: groupSelected,
   clone: cloneSelected,
-  delete: deleteSelected,
+  delete: deleteSelectedGroup,
   deleteMulti: deleteMultiSelected,
   menu: () => window.openModal?.('modal-menu'),
   projects: () => window.openProjectsModal?.(),

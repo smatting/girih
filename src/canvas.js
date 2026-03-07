@@ -1042,6 +1042,23 @@ export function deleteSelected() {
   _notify();
 }
 
+export function deleteSelectedGroup() {
+  if (!_selectedGroupId) return;
+  // Delete all tiles in the selected group
+  const group = getTilesByGroup(_selectedGroupId);
+  const ids = group.map(t => t.id);
+
+  for (const id of ids) {
+    _tileNodes.get(id)?.destroy();
+    _tileNodes.delete(id);
+  }
+
+  removeTiles(ids);
+  _selectedGroupId = null;
+  _renderScene();
+  _notify();
+}
+
 export function toggleMultiselect() {
   _multiselect = !_multiselect;
   _multiIds.clear();
