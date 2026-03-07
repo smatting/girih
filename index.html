@@ -27,6 +27,33 @@
       display: flex;
       align-items: center;
       gap: 0.5rem;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-gutter: stable;
+    }
+
+    /* Scrollbar styling */
+    nav::-webkit-scrollbar {
+      height: 8px;
+    }
+
+    nav::-webkit-scrollbar-track {
+      background: rgba(15, 15, 30, 0.5);
+    }
+
+    nav::-webkit-scrollbar-thumb {
+      background: #e06c75;
+      border-radius: 4px;
+    }
+
+    nav::-webkit-scrollbar-thumb:hover {
+      background: #ff7a85;
+    }
+
+    /* Firefox scrollbar */
+    nav {
+      scrollbar-color: #e06c75 rgba(15, 15, 30, 0.5);
+      scrollbar-width: thin;
     }
 
     nav ul {
