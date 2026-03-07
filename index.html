@@ -64,10 +64,6 @@
       align-items: center !important;
     }
 
-    nav > ul:last-child {
-      margin-left: auto;
-      overflow: visible !important;
-    }
 
     nav button {
       height: 48px !important;
@@ -178,6 +174,11 @@
 <body>
   <div id="app">
     <nav>
+      <!-- Menu button -->
+      <ul>
+        <li><button id="btn-menu" data-action="menu" title="More options"><i class="fa-solid fa-bars"></i></button></li>
+      </ul>
+
       <!-- Normal mode buttons -->
       <ul id="nav-normal">
         <li><button id="btn-multiselect" data-action="toggleMultiselect" title="Toggle multiselect mode"><i class="fa-solid fa-object-group"></i></button></li>
@@ -193,11 +194,6 @@
         <li><button id="btn-delete-multi" data-action="deleteMulti" data-danger="true" title="Delete selected tiles"><i class="fa-solid fa-trash"></i></button></li>
         <li><button id="btn-undo-m" data-action="undo" title="Undo"><i class="fa-solid fa-undo"></i></button></li>
         <li><button id="btn-redo-m" data-action="redo" title="Redo"><i class="fa-solid fa-redo"></i></button></li>
-      </ul>
-
-      <!-- Main menu -->
-      <ul style="margin-left: auto;">
-        <li><button id="btn-menu" data-action="menu" title="More options"><i class="fa-solid fa-ellipsis-vertical"></i></button></li>
       </ul>
     </nav>
     <div id="main">
