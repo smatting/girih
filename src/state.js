@@ -223,19 +223,35 @@ export function snapGroupToEdge(movingGroupId, activeEdge, candidateEdge) {
   const movingTiles = getTilesByGroup(movingGroupId);
   const DEG_PER_RAD = 180 / Math.PI;
 
-  // Direction vectors
+  // Direction vectors (normalized)
   const aeDx = activeEdge.b.x - activeEdge.a.x;
   const aeDy = activeEdge.b.y - activeEdge.a.y;
+  const aeLen = Math.sqrt(aeDx * aeDx + aeDy * aeDy);
+  const aeNx = aeLen > 0 ? aeDx / aeLen : 1;
+  const aeNy = aeLen > 0 ? aeDy / aeLen : 0;
+
   const ceDx = candidateEdge.b.x - candidateEdge.a.x;
   const ceDy = candidateEdge.b.y - candidateEdge.a.y;
+  const ceLen = Math.sqrt(ceDx * ceDx + ceDy * ceDy);
+  const ceNx = ceLen > 0 ? ceDx / ceLen : 1;
+  const ceNy = ceLen > 0 ? ceDy / ceLen : 0;
 
-  const angleActive = Math.atan2(aeDy, aeDx);
-  // Target: candidate reversed
-  const angleTarget = Math.atan2(-ceDy, -ceDx);
-  let dAngle = angleTarget - angleActive;
-  // Normalize to [-PI, PI]
-  while (dAngle > Math.PI) dAngle -= 2 * Math.PI;
-  while (dAngle < -Math.PI) dAngle += 2 * Math.PI;
+  // We want to align activeEdge with candidateEdge reversed
+  // Reversed candidate: (-ceNx, -ceNy)
+  // Calculate angle between activeEdge and reversed candidate using atan2(cross, dot)
+  const dot = aeNx * (-ceNx) + aeNy * (-ceNy);
+  const cross = aeNx * (-ceNy) - aeNy * (-ceNx);
+  let dAngle = Math.atan2(cross, dot);
+  // dAngle is already in [-PI, PI] from atan2
+
+  // Convert to degrees
+  let dAngleDeg = dAngle * DEG_PER_RAD;
+
+  // If rotation is more than 180°, rotate the other way
+  if (Math.abs(dAngleDeg) > 180) {
+    dAngleDeg = dAngleDeg > 0 ? dAngleDeg - 360 : dAngleDeg + 360;
+    dAngle = dAngleDeg / DEG_PER_RAD;
+  }
 
   // Only rotate if angle difference is significant (> 0.001 radians ≈ 0.057°)
   const ANGLE_TOLERANCE = 0.001;
@@ -245,7 +261,6 @@ export function snapGroupToEdge(movingGroupId, activeEdge, candidateEdge) {
     const pivotY = (activeEdge.a.y + activeEdge.b.y) / 2;
 
     const cos = Math.cos(dAngle), sin = Math.sin(dAngle);
-    const dAngleDeg = dAngle * DEG_PER_RAD;
 
     for (const t of movingTiles) {
       const lx = t.transform.x - pivotX, ly = t.transform.y - pivotY;
