@@ -237,18 +237,22 @@ export function snapGroupToEdge(movingGroupId, activeEdge, candidateEdge) {
   while (dAngle > Math.PI) dAngle -= 2 * Math.PI;
   while (dAngle < -Math.PI) dAngle += 2 * Math.PI;
 
-  // Pivot: midpoint of active edge
-  const pivotX = (activeEdge.a.x + activeEdge.b.x) / 2;
-  const pivotY = (activeEdge.a.y + activeEdge.b.y) / 2;
+  // Only rotate if angle difference is significant (> 0.001 radians ≈ 0.057°)
+  const ANGLE_TOLERANCE = 0.001;
+  if (Math.abs(dAngle) > ANGLE_TOLERANCE) {
+    // Pivot: midpoint of active edge
+    const pivotX = (activeEdge.a.x + activeEdge.b.x) / 2;
+    const pivotY = (activeEdge.a.y + activeEdge.b.y) / 2;
 
-  const cos = Math.cos(dAngle), sin = Math.sin(dAngle);
-  const dAngleDeg = dAngle * DEG_PER_RAD;
+    const cos = Math.cos(dAngle), sin = Math.sin(dAngle);
+    const dAngleDeg = dAngle * DEG_PER_RAD;
 
-  for (const t of movingTiles) {
-    const lx = t.transform.x - pivotX, ly = t.transform.y - pivotY;
-    t.transform.x = cos * lx - sin * ly + pivotX;
-    t.transform.y = sin * lx + cos * ly + pivotY;
-    t.transform.rotation = ((t.transform.rotation + dAngleDeg) % 360 + 360) % 360;
+    for (const t of movingTiles) {
+      const lx = t.transform.x - pivotX, ly = t.transform.y - pivotY;
+      t.transform.x = cos * lx - sin * ly + pivotX;
+      t.transform.y = sin * lx + cos * ly + pivotY;
+      t.transform.rotation = ((t.transform.rotation + dAngleDeg) % 360 + 360) % 360;
+    }
   }
 
   // Recompute active edge world position after rotation
