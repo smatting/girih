@@ -30,6 +30,7 @@ const ACTION_HANDLERS = {
   group: groupSelected,
   clone: cloneSelected,
   deleteMulti: deleteMultiSelected,
+  menu: () => window.openModal?.('modal-menu'),
   projects: () => window.openProjectsModal?.(),
 };
 
@@ -65,6 +66,8 @@ window.doDeleteProjectAction = (projectId) => doDeleteProject(projectId);
 window.doImportProjectAction = (data, name) => doImportProject(data, name);
 window.getProjectsListAction = () => getProjectsList();
 window.getExportDataAction = () => getExportData();
+window.toggleTilesAction = () => toggleTiles();
+window.toggleGirhAction = () => toggleGirih();
 
 function updateTopbarState(s) {
   const appDiv = document.getElementById('app');
@@ -96,11 +99,15 @@ function updateTopbarState(s) {
 
   // Update Tiles button (active state)
   const tilesBtn = document.getElementById('btn-tiles');
+  const menuTilesBtn = document.getElementById('menu-tiles');
   if (tilesBtn) tilesBtn.dataset.active = s.showTiles ? 'true' : 'false';
+  if (menuTilesBtn) menuTilesBtn.dataset.active = s.showTiles ? 'true' : 'false';
 
   // Update Girih button (active state)
   const girhBtn = document.getElementById('btn-girih');
+  const menuGirhBtn = document.getElementById('menu-girih');
   if (girhBtn) girhBtn.dataset.active = s.showGirih ? 'true' : 'false';
+  if (menuGirhBtn) menuGirhBtn.dataset.active = s.showGirih ? 'true' : 'false';
 
   // In multiselect mode, enable/disable action buttons based on selection
   if (s.multiselect) {

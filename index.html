@@ -66,6 +66,7 @@
 
     nav > ul:last-child {
       margin-left: auto;
+      overflow: visible !important;
     }
 
     nav button {
@@ -117,56 +118,6 @@
       background: rgba(224,108,117,0.15);
     }
 
-    /* Burger menu - details/summary */
-    nav details {
-      position: relative;
-    }
-
-    nav summary {
-      cursor: pointer;
-      color: rgba(255,255,255,0.85);
-      padding: 0 0.5rem;
-      list-style: none;
-    }
-
-    nav summary::-webkit-details-marker {
-      display: none;
-    }
-
-    nav details[open] summary {
-      background: rgba(255,255,255,0.12);
-    }
-
-    nav details ul {
-      position: absolute;
-      top: 100%;
-      right: 0;
-      flex-direction: column;
-      background: rgba(15, 15, 30, 0.98);
-      border: 1px solid rgba(255,255,255,0.15);
-      border-radius: 8px;
-      padding: 0.5rem;
-      margin-top: 0.5rem;
-      min-width: 150px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-    }
-
-    nav details ul li {
-      width: 100%;
-    }
-
-    nav details ul button {
-      width: 100%;
-      justify-content: flex-start;
-      padding: 0.5rem 0.75rem;
-    }
-
-    nav details ul button[data-toggle="true"][data-active="true"]::before {
-      content: '✓ ';
-      color: #56c596;
-      margin-right: 0.25rem;
-      font-weight: bold;
-    }
 
     /* Main area */
     #main { display: flex; flex: 1; overflow: hidden; }
@@ -246,17 +197,7 @@
 
       <!-- Main menu -->
       <ul style="margin-left: auto;">
-        <li>
-          <details id="menu-secondary">
-            <summary title="More options"><i class="fa-solid fa-ellipsis-vertical"></i></summary>
-            <ul>
-              <li><button id="btn-tiles" data-action="toggleTiles" data-toggle="true" title="Toggle tiles"><i class="fa-solid fa-border"></i> Tiles</button></li>
-              <li><button id="btn-girih" data-action="toggleGirih" data-toggle="true" title="Toggle girih"><i class="fa-solid fa-hashtag"></i> Girih</button></li>
-              <li><hr style="margin: 0.5rem 0; border: none; border-top: 1px solid rgba(255,255,255,0.15);"></li>
-              <li><button id="btn-projects" data-action="projects"><i class="fa-solid fa-folder"></i> Projects</button></li>
-            </ul>
-          </details>
-        </li>
+        <li><button id="btn-menu" data-action="menu" title="More options"><i class="fa-solid fa-ellipsis-vertical"></i></button></li>
       </ul>
     </nav>
     <div id="main">
@@ -394,7 +335,26 @@
     .modal-list button:hover {
       background: rgba(255, 255, 255, 0.1);
     }
+
+    .modal-list button[data-toggle="true"][data-active="true"]::before {
+      content: '✓ ';
+      color: #56c596;
+      margin-right: 0.25rem;
+      font-weight: bold;
+    }
   </style>
+
+  <!-- Menu Modal -->
+  <div id="modal-menu" class="modal-overlay">
+    <div class="modal" style="max-width: 300px;">
+      <div class="modal-list">
+        <button id="menu-tiles" data-action="toggleTiles" data-toggle="true" onclick="window.menuAction('toggleTiles')"><i class="fa-solid fa-border"></i> Tiles</button>
+        <button id="menu-girih" data-action="toggleGirih" data-toggle="true" onclick="window.menuAction('toggleGirih')"><i class="fa-solid fa-hashtag"></i> Girih</button>
+        <hr style="margin: 0; border: none; border-top: 1px solid rgba(255,255,255,0.15);">
+        <button id="menu-projects" data-action="projects" onclick="window.menuAction('projects')"><i class="fa-solid fa-folder"></i> Projects</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Import Project Name Modal -->
   <div id="modal-import-name" class="modal-overlay" style="z-index: 1001;">
@@ -473,6 +433,17 @@
         }
       }
     }
+
+    // Menu action handler
+    window.menuAction = (action) => {
+      closeModal('modal-menu');
+      const actionMap = {
+        'toggleTiles': () => window.toggleTilesAction?.(),
+        'toggleGirih': () => window.toggleGirhAction?.(),
+        'projects': () => openProjectsModal(),
+      };
+      if (actionMap[action]) actionMap[action]();
+    };
 
     // Open Projects Modal
     function openProjectsModal() {
@@ -689,6 +660,7 @@
       a.click();
       URL.revokeObjectURL(url);
     }
+
   </script>
 
   <script type="module" src="/src/main.js"></script>
