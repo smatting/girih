@@ -637,11 +637,25 @@ function _confirmSnap() {
     node.x(pre.x);
     node.y(pre.y);
     node.rotation(pre.rotation);
+
+    // Adjust target rotation to ensure shortest path animation
+    let targetRotation = tile.transform.rotation;
+    const startRot = pre.rotation % 360;
+    const endRot = targetRotation % 360;
+    const diff = endRot - startRot;
+
+    // If rotation difference is more than 180°, adjust target to take shorter path
+    if (diff > 180) {
+      targetRotation -= 360;
+    } else if (diff < -180) {
+      targetRotation += 360;
+    }
+
     // Animate to final
     node.to({
       x: tile.transform.x,
       y: tile.transform.y,
-      rotation: tile.transform.rotation,
+      rotation: targetRotation,
       duration: ANIM_DURATION,
       easing: Konva.Easings.EaseInOut,
     });

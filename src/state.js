@@ -247,11 +247,10 @@ export function snapGroupToEdge(movingGroupId, activeEdge, candidateEdge) {
   // Convert to degrees
   let dAngleDeg = dAngle * DEG_PER_RAD;
 
-  // If rotation is more than 180°, rotate the other way
-  if (Math.abs(dAngleDeg) > 180) {
-    dAngleDeg = dAngleDeg > 0 ? dAngleDeg - 360 : dAngleDeg + 360;
-    dAngle = dAngleDeg / DEG_PER_RAD;
-  }
+  // Normalize to [-180, 180] to always pick the shortest rotation
+  while (dAngleDeg > 180) dAngleDeg -= 360;
+  while (dAngleDeg < -180) dAngleDeg += 360;
+  dAngle = dAngleDeg / DEG_PER_RAD;
 
   // Only rotate if angle difference is significant (> 0.001 radians ≈ 0.057°)
   const ANGLE_TOLERANCE = 0.001;
