@@ -647,7 +647,7 @@ function _confirmSnap() {
     });
   }
 
-  _selectedGroupId = newGroupId;
+  _selectedGroupId = null;
   _activeEdge = null;
   _candidateEdge = null;
   _snapKDTree = null;
