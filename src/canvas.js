@@ -76,7 +76,6 @@ export function initCanvas(containerId, onStateChange) {
   _stage.x(w / 2);
   _stage.y(h / 2);
 
-  _drawBackground();
   _renderScene();
   _bindEvents();
 
@@ -84,7 +83,6 @@ export function initCanvas(containerId, onStateChange) {
   window.addEventListener('resize', () => {
     _stage.width(container.clientWidth);
     _stage.height(container.clientHeight);
-    _drawBackground();
   });
 
   // Expose drop handler
