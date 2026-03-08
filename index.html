@@ -660,6 +660,27 @@
       URL.revokeObjectURL(url);
     }
 
+    // Prevent zoom and keyboard zoom shortcuts
+    document.addEventListener('wheel', (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    // Prevent keyboard zoom (Ctrl+Plus, Ctrl+Minus, Ctrl+0)
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '-' || e.key === '0' || e.key === '=')) {
+        e.preventDefault();
+      }
+    });
+
+    // Prevent pinch zoom on touch devices
+    document.addEventListener('touchmove', (e) => {
+      if (e.touches.length > 1) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
   </script>
 
   <script type="module" src="/src/main.js"></script>
