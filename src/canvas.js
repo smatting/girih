@@ -15,7 +15,7 @@ import {
   undo, redo, canUndo, canRedo, assignNewGroup, removeTiles, cloneTiles,
   exportSceneData, importSceneData,
   createProject, getProjects, switchProject, deleteProject, renameProject,
-  getActiveProjectId, getActiveProjectName,
+  getActiveProjectId, getActiveProjectName, getViewTransform, setViewTransform,
 } from './state.js';
 import { KDTree } from './kdtree.js';
 
@@ -77,6 +77,7 @@ export function initCanvas(containerId, onStateChange) {
   _stage.y(h / 2);
 
   _renderScene();
+  _restoreViewTransform();
   _bindEvents();
 
   // Handle resize
@@ -671,6 +672,24 @@ function _confirmSnap() {
   _notify();
 }
 
+// ── View transform persistence ────────────────────────────────────────────────
+function _restoreViewTransform() {
+  const vt = getViewTransform();
+  _stage.x(vt.x);
+  _stage.y(vt.y);
+  _stage.scaleX(vt.scale);
+  _stage.scaleY(vt.scale);
+  _stage.batchDraw();
+}
+
+function _saveViewTransform() {
+  setViewTransform({
+    x: _stage.x(),
+    y: _stage.y(),
+    scale: _stage.scaleX(),
+  });
+}
+
 // ── Pan & zoom ────────────────────────────────────────────────────────────────
 const MIN_SCALE = 0.1, MAX_SCALE = 8;
 
@@ -687,6 +706,7 @@ function _applyZoom(delta, centerX, centerY) {
   _stage.scale({ x: newScale, y: newScale });
   _stage.position(newPos);
   _stage.batchDraw();
+  _saveViewTransform();
 }
 
 // ── Touch tracking for pinch/pan ──────────────────────────────────────────────
@@ -892,6 +912,7 @@ function _onPointerUp(e) {
 
   _interactMode = 'idle';
   _dragStart = null;
+  if (_panStart) _saveViewTransform();
   _panStart = null;
   _rotatePivot = null;
   _rotateRef = null;
@@ -943,6 +964,7 @@ function _onTouchMove(e) {
 
 function _onTouchEnd(e) {
   if (e.touches.length < 2) {
+    _saveViewTransform();
     _lastPinchDist = null;
     _lastPinchCenter = null;
   }

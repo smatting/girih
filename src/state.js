@@ -31,6 +31,7 @@ let _activeProjectId = null;
 let _scene = { tiles: [], zOrder: [] };
 let _history = [];
 let _historyIndex = -1;
+let _viewTransform = { x: 0, y: 0, scale: 1 };
 
 // ── Project creation & management ─────────────────────────────────────────
 export function createProject(name = 'Untitled Project') {
@@ -41,6 +42,7 @@ export function createProject(name = 'Untitled Project') {
     scene: { tiles: [], zOrder: [] },
     history: [{ tiles: [], zOrder: [] }],
     historyIndex: 0,
+    viewTransform: { x: 0, y: 0, scale: 1 },
   };
   _projects.set(id, project);
   _persist();
@@ -79,6 +81,7 @@ export function switchProject(projectId) {
     current.scene = _scene;
     current.history = _history;
     current.historyIndex = _historyIndex;
+    current.viewTransform = _viewTransform;
   }
 
   // Switch to new project and clear history
@@ -101,6 +104,7 @@ function _loadActiveProject() {
   _scene = JSON.parse(JSON.stringify(project.scene));
   _history = JSON.parse(JSON.stringify(project.history));
   _historyIndex = project.historyIndex;
+  _viewTransform = project.viewTransform ? { ...project.viewTransform } : { x: 0, y: 0, scale: 1 };
 }
 
 export function getActiveProjectId() {
@@ -118,6 +122,8 @@ export function getTile(id) { return _scene.tiles.find(t => t.id === id); }
 export function getTilesByGroup(gid) { return _scene.tiles.filter(t => t.groupId === gid); }
 export function canUndo() { return _historyIndex > 0; }
 export function canRedo() { return _historyIndex < _history.length - 1; }
+export function getViewTransform() { return { ..._viewTransform }; }
+export function setViewTransform(vt) { _viewTransform = { ...vt }; _persist(); }
 
 export function makeTile(type, x, y, rotation = 0) {
   return {
@@ -341,6 +347,7 @@ function _persist() {
         project.scene = _scene;
         project.history = _history;
         project.historyIndex = _historyIndex;
+        project.viewTransform = _viewTransform;
       }
     }
 
